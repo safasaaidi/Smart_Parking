@@ -1,0 +1,52 @@
+{
+  "camera_id": "camera_01",
+  "image_width": 1280,
+  "image_height": 720,
+  "spaces": [
+    {
+      "id": "P01",
+      "polygon": [
+        [
+          100,
+          100
+        ],
+        [
+          220,
+          100
+        ],
+        [
+          220,
+          220
+        ],
+        [
+          100,
+          220
+        ]
+      ],
+      "available": true
+    },
+    {
+      "id": "P02",
+      "polygon": [
+        [
+          240,
+          100
+        ],
+        [
+          360,
+          100
+        ],
+        [
+          360,
+          220
+        ],
+        [
+          240,
+          220
+        ]
+      ],
+      "available": true
+    }
+  ],
+  "_note": "Coordonnées fictives d'exemple : à remplacer par les polygones calibrés sur votre caméra."
+}
