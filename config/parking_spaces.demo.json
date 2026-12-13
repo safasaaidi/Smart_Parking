@@ -1,0 +1,28 @@
+{
+  "camera_id": "demo_experimentation_1712x918",
+  "image_width": 1712,
+  "image_height": 918,
+  "spaces": [
+    {
+      "id": "P01",
+      "polygon": [
+        [514, 587],
+        [687, 585],
+        [652, 815],
+        [460, 819]
+      ],
+      "available": true
+    },
+    {
+      "id": "P02",
+      "polygon": [
+        [687, 585],
+        [825, 585],
+        [825, 803],
+        [652, 815]
+      ],
+      "available": true
+    }
+  ],
+  "_note": "CONFIGURATION DE DÉMONSTRATION UNIQUEMENT : polygones approximatifs mesurés sur la vidéo d'expérimentation data/raw/parking_mouvements.mp4, résolution 1712x918. À remplacer par les polygones calibrés de M2 avant tout usage réel."
+}

@@ -1,0 +1,82 @@
+{
+  "dataset": "demonstration_experimentations_locales",
+  "description": "DÉMONSTRATION — 3 images d'expérimentation locales et 6 annotations de démonstration. Ce n'est pas une validation sur un parking réel, pas un jeu de test représentatif et pas une mesure de performance en production.",
+  "report": {
+    "generated_at": "2026-12-13T22:54:09.721914+00:00",
+    "labels": [
+      "free",
+      "occupied",
+      "uncertain",
+      "unavailable"
+    ],
+    "confusion_matrix": {
+      "free": {
+        "free": 3,
+        "occupied": 0,
+        "uncertain": 0,
+        "unavailable": 0
+      },
+      "occupied": {
+        "free": 0,
+        "occupied": 3,
+        "uncertain": 0,
+        "unavailable": 0
+      },
+      "uncertain": {
+        "free": 0,
+        "occupied": 0,
+        "uncertain": 0,
+        "unavailable": 0
+      },
+      "unavailable": {
+        "free": 0,
+        "occupied": 0,
+        "uncertain": 0,
+        "unavailable": 0
+      }
+    },
+    "support": {
+      "free": 3,
+      "occupied": 3,
+      "uncertain": 0,
+      "unavailable": 0
+    },
+    "predicted": {
+      "free": 3,
+      "occupied": 3,
+      "uncertain": 0,
+      "unavailable": 0
+    },
+    "precision": {
+      "free": 1.0,
+      "occupied": 1.0,
+      "uncertain": null,
+      "unavailable": null
+    },
+    "recall": {
+      "free": 1.0,
+      "occupied": 1.0,
+      "uncertain": null,
+      "unavailable": null
+    },
+    "f1": {
+      "free": 1.0,
+      "occupied": 1.0,
+      "uncertain": null,
+      "unavailable": null
+    },
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "weighted_f1": 1.0,
+    "sample_count": 6,
+    "matched_count": 6,
+    "ignored_count": 0,
+    "missing_predictions": [],
+    "unexpected_predictions": [],
+    "notes": [
+      "Dataset : DÉMONSTRATION — 3 images d'expérimentation locales et 6 annotations de démonstration. Ce n'est pas une validation sur un parking réel, pas un jeu de test représentatif et pas une mesure de performance en production.",
+      "Aucun échantillon de vérité terrain pour 'uncertain' : rappel et F1 de cette classe non calculables (None).",
+      "Aucun échantillon de vérité terrain pour 'unavailable' : rappel et F1 de cette classe non calculables (None)."
+    ]
+  }
+}
