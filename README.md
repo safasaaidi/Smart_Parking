@@ -12,28 +12,31 @@ OpenCV, NumPy, Pandas, Streamlit et SQLite.
   M9 Alertes/recommandations, évaluation transversale de M4.
 - **Les deux** : intégration, tests et validation finale.
 
-M10 et l'évaluation sont deux sujets distincts : M10 concerne la météo (Aya) et
-n'est pas implémenté ici ; l'évaluation de M4 est transversale (Safa). Voir
-`docs/audit_safa.md`.
+Les modules confiés à Aya ont été implémentés dans cette branche pour permettre
+l'intégration de bout en bout. M10 reste un simulateur de conditions météo : il
+ne s'agit pas d'une mesure météo réelle. L'évaluation de M4 est transversale et
+distincte de M10 ; voir `docs/audit_safa.md` et `docs/aya_modules.md`.
 
 ## État actuel
 
 Implémenté et testé :
 
+- **M1** : lecture vidéo/caméra, index, horodatage, itération bornée ;
+- **M2** : chargement, validation et sauvegarde atomique des places JSON ;
+- **M3** : gris, CLAHE et flou gaussien configurables ;
 - **M4** : détection explicable par indicateurs, sans confiance artificielle ;
-- **M5** : dashboard Streamlit avec mode démonstration et contrat d'intégration
-  M1/M2/M3 ;
+- **M5** : dashboard Streamlit avec trois modes de source ;
 - **M6** : persistance SQLite, déduplication, statistiques pondérées par le temps
   et séries temporelles ;
+- **M7** : détection et suppression d'ombres dans l'espace HSV ;
+- **M8** : MOG2, composantes connexes et comptage de franchissements ;
 - **M9** : alertes, recommandations, transitions, incertitude et cooldown ;
+- **M10** : scénarios météo synthétiques reproductibles (pluie, brouillard,
+  nuit, neige) pour tests de robustesse ;
 - **Évaluation** : matrice de confusion, precision/recall/F1, datasets annotés
   image/vidéo, rapport JSON ;
-- tests unitaires et test d'intégration.
-
-Modules d'Aya encore à brancher : `acquisition`, `configuration`,
-`preprocessing`, `shadows`, `motion`. Le dashboard ne simule pas leur flux ; il
-attend un `SnapshotProvider` ou utilise une démonstration locale explicitement
-signalée.
+- **Intégration** : `VideoSnapshotProvider` relie M1 + M2 + M3 (+ M7) au dashboard ;
+- tests unitaires, test d'intégration et démonstrations locales.
 
 ## Installation
 
@@ -53,12 +56,15 @@ Le paquet n'a pas besoin d'être installé pour les commandes ci-dessous :
 .venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Le dashboard propose deux modes :
+Le dashboard propose trois modes :
 
 1. **Démonstration locale** : images d'expérimentation du dépôt, import manuel
    d'images, référence vide et JSON de polygones. Les résultats sont affichés
    comme une démonstration, pas comme une validation réelle.
-2. **Intégration M1-M3** : attendu un objet conforme au protocole
+2. **Pipeline M1-M3 (vidéo)** : ouvre une vidéo ou un index de caméra, charge les
+   places M2, applique M3 (et éventuellement M7), puis M4. La référence vide est
+   une image ou une frame de la vidéo.
+3. **Intégration M1-M3 (adaptateur)** : attend un objet conforme au protocole
    `SnapshotProvider` ; aucun flux caméra factice n'est créé.
 
 La base SQLite par défaut est `data/outputs/parking_history.db`. Le chemin peut
@@ -77,57 +83,95 @@ Pour un fichier précis :
 .venv\Scripts\python.exe -m pytest tests\test_occupancy_detector.py -q
 ```
 
-## Évaluation M4
+Les tests utilisent des images et vidéos synthétiques. Ils ne mesurent pas une
+performance réelle.
 
-Les tests utilisent des images synthétiques clairement identifiées. Ils ne
-mesurent pas la performance réelle du détecteur.
+## Démonstrations locales
 
-Démonstration sur les trois images locales du dépôt (6 annotations) :
+Pipeline complet sur une frame de la vidéo d'expérimentation :
+
+```powershell
+.venv\Scripts\python.exe scripts\demo_pipeline.py --timestamp-ms 6000 `
+    --annotated reports\demo_pipeline_6000.png `
+    --output reports\demo_pipeline_6000.json
+```
+
+Avec suppression des ombres M7 :
+
+```powershell
+.venv\Scripts\python.exe scripts\demo_pipeline.py --timestamp-ms 9500 --shadow
+```
+
+Évaluation M4 sur les trois images locales (6 annotations de démonstration) :
 
 ```powershell
 .venv\Scripts\python.exe scripts\demo_evaluation.py --output reports\demo_evaluation.json
 ```
 
-Le rapport indique explicitement qu'il s'agit d'une démonstration. Voir
-`docs/evaluation.md` pour le format d'un vrai dataset annoté et
+Les deux scripts s'arrêtent avec un message explicite si les fichiers locaux
+non versionnés sont absents. Leurs rapports portent la mention « démonstration ».
+
+Voir `docs/evaluation.md` pour le format d'un vrai dataset annoté et
 `docs/detection_calibration.md` pour la calibration des seuils.
 
 ## Architecture
 
 ```text
 M1 Acquisition -> M3 Prétraitement -> M4 Occupation -> M5 / M6 / M9
-M2 Configuration -> polygones utilisés par M4 et M5
-M7 Ombres -> option de prétraitement
+M2 Configuration -> polygones utilisés par M1/M4/M5
+M7 Ombres -> option avant M3
 M8 Mouvement -> fonction complémentaire, ne remplace pas M4
+M10 Météo -> variantes synthétiques pour tests de robustesse
 Évaluation transversale -> annotations et métriques
-M10 Météo (Aya) -> non fourni dans cette livraison
 ```
 
 Arborescence utile :
 
+- `src/smart_parking/acquisition/` — M1 ;
+- `src/smart_parking/configuration/` — M2 ;
+- `src/smart_parking/preprocessing/` — M3 ;
 - `src/smart_parking/detection/` — M4 ;
-- `src/smart_parking/dashboard/` — M5 et adaptateur de sources ;
+- `src/smart_parking/dashboard/` — M5 et sources ;
 - `src/smart_parking/history/` — M6 ;
+- `src/smart_parking/shadows/` — M7 ;
+- `src/smart_parking/motion/` — M8 ;
 - `src/smart_parking/alerts/` — M9 ;
+- `src/smart_parking/weather/` — M10 synthétique ;
 - `src/smart_parking/evaluation/` — évaluation de M4 ;
+- `src/smart_parking/pipeline/` — adaptateur M1/M2/M3/M7 -> dashboard ;
 - `config/parking_spaces.demo.json` — configuration de démonstration 1712×918 ;
+- `scripts/demo_pipeline.py` — démonstration M1 -> M4 ;
 - `scripts/demo_evaluation.py` — démonstration d'évaluation ;
-- `docs/` — contrat, architecture, audit, calibration, évaluation.
+- `docs/` — contrat, architecture, audit, modules d'Aya, calibration, évaluation.
 
-## Contrat d'intégration avec M1/M2/M3
+## Intégration programmatique
 
-Un adaptateur doit fournir un `ParkingSnapshot` :
+Le fournisseur intégré lit une frame et sa référence :
 
 ```python
 from smart_parking.dashboard import ParkingSnapshot, run_dashboard
+from smart_parking.pipeline import VideoSnapshotProvider
+from smart_parking.preprocessing import PreprocessConfig
 
+provider = VideoSnapshotProvider(
+    "data/raw/parking_mouvements.mp4",
+    "config/parking_spaces.demo.json",
+    reference_path="data/outputs/reference_vide.png",
+    frame_timestamp_ms=6000,
+    preprocess_config=PreprocessConfig(),
+)
+
+run_dashboard(live_provider=provider)
+```
+
+Un adaptateur personnalisé peut aussi retourner directement un `ParkingSnapshot` :
+
+```python
 class MonAdaptateur:
     def load_snapshot(self) -> ParkingSnapshot:
         # M1 : lire la frame ; M3 : grayscale/blur/CLAHE ;
         # M2 : fournir les Space(space_id, polygon, available).
         ...
-
-run_dashboard(live_provider=MonAdaptateur())
 ```
 
 Contraintes :
@@ -145,7 +189,10 @@ Contraintes :
 - Les seuils M4 sont des points de départ à recalibrer par caméra.
 - Seulement deux places et trois images d'expérimentation locales sont
   disponibles pour la démonstration.
-- M1/M2/M3 ne sont pas encore branchés.
+- M10 génère des effets synthétiques ; il ne mesure ni ne corrige une météo
+  réelle.
+- M8 détecte le mouvement et ne remplace pas M4 pour les véhicules stationnaires.
+- Aucune validation sur une caméra réelle n'a été effectuée.
 - `confidence` reste `None` tant qu'une calibration n'est pas validée.
 - Le dashboard analyse une frame à la fois, sans suivi vidéo continu.
 

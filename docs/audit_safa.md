@@ -35,9 +35,11 @@ Le `README.md` et `docs/architecture.md` attribuaient l'évaluation à M10, alor
 que la répartition fournie par l'équipe attribue M10 aux scénarios météo (Aya)
 et confie l'évaluation à Safa de façon transversale.
 
-Décision : aucun module météo n'a été créé. L'évaluation de M4 est implémentée
-dans `smart_parking.evaluation`. La documentation d'architecture a été corrigée
-pour distinguer clairement les deux sujets.
+Décision : aucun module météo n'a été créé pendant l'audit initial. L'évaluation
+de M4 est implémentée dans `smart_parking.evaluation`. La documentation
+d'architecture distingue clairement les deux sujets. Les modules d'Aya, y
+compris un simulateur météo M10, ont ensuite été implémentés pour permettre
+l'intégration de bout en bout (voir `docs/aya_modules.md`).
 
 ### 2.3 Configuration d'exemple non représentative
 
@@ -154,9 +156,13 @@ données disponibles, pas la performance sur un parking réel.
 - Tests d'évaluation sur prédictions parfaites, erreurs, classes absentes,
   prédictions manquantes et dataset synthétique exécutant réellement M4.
 - Test d'intégration M4 → M6 → M9 → M5 → évaluation sur une scène synthétique.
+- Tests M1, M2, M3, M7, M8, M10 et de l'adaptateur M1/M2/M3 → dashboard.
 - Exécution manuelle de l'évaluation sur les 3 images locales : 6/6 annotations
   de démonstration correctement classées. Ce résultat n'est pas une performance
   de production.
+- Exécution manuelle du pipeline M1 → M2 → M3 → M4 sur la vidéo locale
+  (frame 6000 ms : P01 occupée, P02 libre ; frame 9500 ms avec M7 : deux places
+  occupées). Ce sont des vérifications de câblage, pas des performances.
 
 Commande de test :
 
@@ -171,9 +177,9 @@ Commande de test :
 - Les seuils par défaut sont des points de départ sur les images du dépôt, pas
   une calibration universelle.
 - Seulement deux places expérimentales et trois images de démonstration.
-- M1, M2 et M3 ne sont pas encore implémentés par Aya : le dashboard fonctionne
-  en démonstration ou via un adaptateur à brancher.
-- Aucun module météo M10 n'est fourni dans cette livraison.
+- M1, M2, M3, M7, M8 et M10 sont désormais implémentés et testés, mais aucune
+  caméra réelle n'a été validée.
+- M10 génère des scénarios météo synthétiques, pas une mesure météo réelle.
 - La confiance reste non calibrée et vaut `None`.
 - Le dashboard ne réalise pas de suivi vidéo continu ; il analyse une frame à la
   fois.

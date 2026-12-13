@@ -1,11 +1,14 @@
 """M5 — interface Streamlit de Smart Parking.
 
-Deux modes explicites :
+Trois modes explicites :
 - **Démonstration locale** : fichiers d'expérimentation ou imports manuels,
   clairement signalés comme non représentatifs du flux final ;
-- **Intégration M1-M3** : attend un ``SnapshotProvider`` fourni par le binôme.
+- **Pipeline M1-M3 (vidéo)** : M1 + M2 + M3 (+ M7 optionnel) via
+  ``VideoSnapshotProvider`` ;
+- **Intégration M1-M3 (adaptateur)** : attend un ``SnapshotProvider`` fourni par
+  le code appelant.
 
-Aucun faux module d'acquisition n'est simulé en mode intégration.
+Aucun faux module d'acquisition n'est simulé.
 """
 
 from __future__ import annotations
@@ -54,6 +57,8 @@ from smart_parking.detection import (
     detect_all_spaces,
 )
 from smart_parking.history import HistoryRepository, HistoryStorageError, HistoryValidationError
+from smart_parking.preprocessing import PreprocessConfig, PreprocessError
+from smart_parking.shadows import ShadowConfig, ShadowError
 
 
 @dataclass(frozen=True)
@@ -107,10 +112,16 @@ def run_dashboard(live_provider: SnapshotProvider | None = None) -> None:
         st.header("Source de données")
         mode = st.radio(
             "Mode",
-            ["Démonstration locale", "Intégration M1-M3"],
+            [
+                "Démonstration locale",
+                "Pipeline M1-M3 (vidéo)",
+                "Intégration M1-M3 (adaptateur)",
+            ],
+            index=2 if live_provider is not None else 0,
             help=(
                 "La démonstration lit des fichiers d'expérimentation. "
-                "L'intégration attend le pipeline d'Aya via un adaptateur."
+                "Le pipeline local utilise M1+M2+M3. "
+                "L'intégration attend un adaptateur fourni par le code."
             ),
         )
         db_path_text = st.text_input(
@@ -135,12 +146,13 @@ def run_dashboard(live_provider: SnapshotProvider | None = None) -> None:
     period = _PERIODS[period_label]
 
     snapshot: ParkingSnapshot | None = None
-    if mode == "Intégration M1-M3":
+    if mode == "Intégration M1-M3 (adaptateur)":
         if live_provider is None:
             st.info(
-                "Le pipeline M1/M2/M3 n'est pas encore branché. "
+                "Aucun adaptateur n'est branché. "
                 "Le dashboard n'invente pas de flux caméra. "
-                "Fournissez un `SnapshotProvider` à `run_dashboard()`."
+                "Fournissez un `SnapshotProvider` à `run_dashboard()` ou "
+                "utilisez le mode « Pipeline M1-M3 (vidéo) ». "
             )
             with st.expander("Contrat d'intégration attendu"):
                 st.markdown(
@@ -161,6 +173,8 @@ def run_dashboard(live_provider: SnapshotProvider | None = None) -> None:
                 snapshot = live_provider.load_snapshot()
             except Exception as exc:  # noqa: BLE001 - affichage utilisateur
                 st.error(f"Impossible de charger le snapshot M1-M3 : {exc}")
+    elif mode == "Pipeline M1-M3 (vidéo)":
+        snapshot = _pipeline_snapshot_sidebar(root)
     else:
         snapshot = _demo_snapshot_sidebar(root)
 
@@ -315,6 +329,114 @@ def _demo_snapshot_sidebar(root: Path) -> ParkingSnapshot | None:
         st.error(f"Impossible de préparer la démonstration : {exc}")
         return None
     return None
+
+
+def _pipeline_snapshot_sidebar(root: Path) -> ParkingSnapshot | None:
+    """Construit un snapshot via M1 (vidéo) + M2 (JSON) + M3 (prétraitement)."""
+
+    # Import local : évite un cycle dashboard.views <-> pipeline <-> dashboard.
+    from smart_parking.pipeline import PipelineError, VideoSnapshotProvider
+
+    default_video = root / "data" / "raw" / "parking_mouvements.mp4"
+    default_reference = root / "data" / "outputs" / "reference_vide.png"
+    default_config = root / "config" / "parking_spaces.demo.json"
+    if not default_config.is_file():
+        default_config = root / "config" / "parking_spaces.example.json"
+
+    with st.sidebar:
+        st.header("Pipeline M1-M3")
+        source_text = st.text_input(
+            "Vidéo ou index caméra (M1)",
+            value=str(default_video) if default_video.is_file() else "",
+            help="Chemin d'un fichier vidéo, ou un index entier (ex. 0) pour une caméra.",
+        )
+        config_text = st.text_input(
+            "Configuration des places (M2)",
+            value=str(default_config),
+        )
+        reference_mode = st.radio(
+            "Référence vide",
+            ["Image de référence", "Frame de référence dans la vidéo"],
+        )
+        reference_path_text = ""
+        reference_frame_index = 0
+        if reference_mode == "Image de référence":
+            reference_path_text = st.text_input(
+                "Image de référence (couleur)",
+                value=str(default_reference) if default_reference.is_file() else "",
+            )
+        else:
+            reference_frame_index = int(
+                st.number_input("Index de la frame vide", min_value=0, value=0, step=1)
+            )
+        frame_index = int(
+            st.number_input("Index de la frame à analyser", min_value=0, value=0, step=1)
+        )
+
+        with st.expander("Prétraitement M3", expanded=False):
+            use_clahe = st.checkbox("CLAHE", value=True)
+            clahe_clip = st.number_input(
+                "Limite CLAHE", min_value=0.1, value=2.0, step=0.1
+            )
+            use_blur = st.checkbox("Flou gaussien", value=True)
+            blur_kernel = st.selectbox("Noyau du flou", [1, 3, 5, 7], index=2)
+
+        with st.expander("Ombres M7", expanded=False):
+            use_shadows = st.checkbox("Supprimer les ombres avant M3", value=False)
+            min_value_ratio = st.number_input(
+                "Rapport V minimal", min_value=0.0, max_value=1.0, value=0.35, step=0.05
+            )
+            max_value_ratio = st.number_input(
+                "Rapport V maximal", min_value=0.0, max_value=1.0, value=0.98, step=0.01
+            )
+
+    try:
+        if not source_text.strip():
+            st.error("Indiquez une vidéo ou un index de caméra pour le pipeline M1.")
+            return None
+        source: str | int
+        if source_text.strip().isdigit():
+            source = int(source_text.strip())
+        else:
+            source = source_text.strip()
+
+        preprocess_config = PreprocessConfig(
+            use_clahe=bool(use_clahe),
+            clahe_clip_limit=float(clahe_clip),
+            use_blur=bool(use_blur),
+            blur_kernel_size=int(blur_kernel),
+        )
+        shadow_config = None
+        if use_shadows:
+            shadow_config = ShadowConfig(
+                min_value_ratio=float(min_value_ratio),
+                max_value_ratio=float(max_value_ratio),
+            )
+
+        provider = VideoSnapshotProvider(
+            source,
+            config_text.strip(),
+            reference_path=(
+                reference_path_text.strip()
+                if reference_mode == "Image de référence"
+                else None
+            ),
+            reference_frame_index=(
+                reference_frame_index
+                if reference_mode == "Frame de référence dans la vidéo"
+                else None
+            ),
+            frame_index=frame_index,
+            preprocess_config=preprocess_config,
+            shadow_config=shadow_config,
+        )
+        return provider.load_snapshot()
+    except (PipelineError, PreprocessError, ShadowError) as exc:
+        st.error(f"Pipeline M1-M3 impossible : {exc}")
+        return None
+    except Exception as exc:  # noqa: BLE001 - l'UI doit rester utilisable
+        st.error(f"Erreur inattendue du pipeline M1-M3 : {exc}")
+        return None
 
 
 def _snapshot_fingerprint(snapshot: ParkingSnapshot, config: DetectorConfig) -> str:

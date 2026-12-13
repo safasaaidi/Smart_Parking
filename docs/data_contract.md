@@ -124,10 +124,51 @@ Une annotation de vérité terrain contient `space_id`, `status` et un `case_id`
 facultatif. Les prédictions sont appariées par `(case_id, space_id)`. Voir
 `docs/evaluation.md` pour le format des datasets et la définition des métriques.
 
+## Modules amont et conventions
+
+### M1 — frame acquise
+
+`Frame.image` est une image OpenCV BGR `uint8` de forme `(hauteur, largeur, 3)`.
+`index` est l'index logique de lecture, `timestamp_ms` provient du codec et peut
+être absent. Aucun chemin de production n'est codé en dur.
+
+### M3 — frame prétraitée
+
+`ImagePreprocessor.process_pair(frame, reference)` retourne deux images
+`uint8` 2D de mêmes dimensions. Le gris, CLAHE et le flou sont appliqués avec
+exactement la même configuration à la frame et à la référence. Aucun
+redimensionnement implicite.
+
+### M7 — ombres
+
+Les fonctions M7 travaillent sur des images BGR `uint8` 3 canaux. Le masque
+retourné est `uint8` 0/255. `remove_shadows` retourne l'image corrigée, le masque
+et `shadow_ratio`. M7 est optionnel et désactivé par défaut dans le dashboard.
+
+### M8 — mouvement
+
+`MotionResult` contient `foreground_mask`, `components`, `frame_index` et
+`frame_area`. Chaque `MotionComponent` expose `bbox`, `area` et `centroid`.
+`MotionCounter` retourne des `Crossing` avec une direction explicite
+`forward` / `backward` ; aucune sémantique entrée/sortie n'est inventée.
+
+### M10 — météo synthétique
+
+`WeatherConfig(condition, intensity, seed)` produit des images `uint8` de même
+forme et de même type. Toutes les variantes sont synthétiques et doivent être
+étiquetées comme telles. M10 ne fournit aucune mesure météo réelle.
+
+### Adaptateur M1/M2/M3
+
+`VideoSnapshotProvider` construit un `ParkingSnapshot` à partir d'une source M1,
+d'une configuration M2 et d'un prétraitement M3. Il vérifie que la frame et la
+référence ont les mêmes dimensions et lève `PipelineError` sinon. M4 reste le
+seul module qui décide de l'occupation.
+
 ## Convention image
 
-Les images M4 sont des `numpy.ndarray` `uint8` à deux dimensions (niveaux de
-gris). La frame et la référence vide doivent avoir exactement les mêmes
-dimensions. Si la résolution des polygones diffère de la frame,
-`polygon_reference_size` doit être fourni explicitement au détecteur ; aucune
-mise à l'échelle silencieuse n'est effectuée.
+M1 fournit des images BGR `uint8` 3 canaux. M3 et M4 travaillent sur des images
+`uint8` 2D en niveaux de gris. La frame et la référence vide doivent avoir
+exactement les mêmes dimensions. Si la résolution des polygones diffère de la
+frame, `polygon_reference_size` doit être fourni explicitement au détecteur ;
+aucune mise à l'échelle silencieuse n'est effectuée.
