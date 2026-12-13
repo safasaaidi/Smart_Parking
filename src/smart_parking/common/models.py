@@ -17,3 +17,4 @@ class OccupancyResult:
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     confidence: float | None = None
     metrics: dict[str, Any] = field(default_factory=dict)
+e
