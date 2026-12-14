@@ -34,8 +34,16 @@ from smart_parking.dashboard.presentation import (
     results_to_dataframe,
     series_to_dataframe,
     statistics_to_dataframe,
-    status_label,
     summarize_results,
+)
+from smart_parking.dashboard.theme import (
+    alert_card_html,
+    inject_styles,
+    kpi_grid_html,
+    legend_html,
+    render_hero,
+    render_sidebar_brand,
+    status_badge_html,
 )
 from smart_parking.dashboard.sources import (
     DataSourceError,
@@ -101,14 +109,17 @@ def run_dashboard(live_provider: SnapshotProvider | None = None) -> None:
     """
 
     root = project_root()
-    st.title("🅿️ Smart Parking — dashboard")
-    st.caption(
-        "M4 occupation • M6 historique SQLite • M9 alertes • M5 visualisation. "
-        "La confiance n'est pas calibrée tant que des données annotées réelles "
-        "n'ont pas été utilisées."
+    inject_styles()
+    render_hero(
+        "🅿️ Smart Parking",
+        "Suivi de l'occupation des places par vision par ordinateur : "
+        "détection explicable, prétraitement configurable, historique SQLite "
+        "et alertes. La confiance n'est pas calibrée sans données annotées réelles.",
+        chips=("M1 → M10", "M4 explicable", "SQLite", "Streamlit"),
     )
 
     with st.sidebar:
+        render_sidebar_brand()
         st.header("Source de données")
         mode = st.radio(
             "Mode",
@@ -124,6 +135,8 @@ def run_dashboard(live_provider: SnapshotProvider | None = None) -> None:
                 "L'intégration attend un adaptateur fourni par le code."
             ),
         )
+        st.markdown("**Légende des statuts**")
+        st.markdown(legend_html(), unsafe_allow_html=True)
         db_path_text = st.text_input(
             "Base SQLite (M6)",
             value=str(default_db_path(root)),
@@ -577,6 +590,7 @@ def _render_analysis(
             caption="Vue du parking — vert libre, rouge occupé, orange incertain, gris indisponible",
             use_container_width=True,
         )
+        st.markdown(legend_html(), unsafe_allow_html=True)
     with details_column:
         if selected_id is None:
             st.markdown("#### Alertes M9")
@@ -612,16 +626,10 @@ def _get_alert_engine(repository: HistoryRepository) -> AlertEngine:
 
 
 def _render_summary(summary) -> None:
-    columns = st.columns(6)
-    columns[0].metric("Places", summary.total)
-    columns[1].metric("Libres", summary.free)
-    columns[2].metric("Occupées", summary.occupied)
-    columns[3].metric("Incertaines", summary.uncertain)
-    columns[4].metric("Indisponibles", summary.unavailable)
-    columns[5].metric(
-        "Occupation résolue",
-        "n/a" if summary.occupancy_percentage is None else f"{summary.occupancy_percentage:.1f}%",
-        help="Occupées / (libres + occupées). Les statuts incertain et indisponible sont exclus.",
+    st.markdown(kpi_grid_html(summary), unsafe_allow_html=True)
+    st.caption(
+        "Occupation résolue = occupées / (libres + occupées). "
+        "Les statuts incertain et indisponible sont exclus du ratio."
     )
 
 
@@ -630,7 +638,7 @@ def _render_space_details(space_id: str, result: OccupancyResult | None) -> None
     if result is None:
         st.info("Aucun résultat pour cette place.")
         return
-    st.metric("Statut", status_label(result.status))
+    st.markdown(status_badge_html(result.status), unsafe_allow_html=True)
     st.caption(
         "Confiance : non calibrée (None). La décision est expliquée par les métriques."
     )
@@ -651,18 +659,7 @@ def _render_alerts(alerts: Sequence[Any], *, full_list: bool = False) -> None:
         return
     displayed = alerts if full_list else alerts[:3]
     for alert in displayed:
-        prefix = {
-            "critical": "🚨 Critique",
-            "warning": "⚠️ Attention",
-            "info": "ℹ️ Information",
-        }.get(alert.priority, alert.priority)
-        text = f"**{prefix} — {alert.code}**\n\n{alert.message}"
-        if alert.priority == "critical":
-            st.error(text)
-        elif alert.priority == "warning":
-            st.warning(text)
-        else:
-            st.info(text)
+        st.markdown(alert_card_html(alert), unsafe_allow_html=True)
         if full_list and alert.details:
             with st.expander(f"Détails {alert.code}"):
                 st.json(alert.details)
